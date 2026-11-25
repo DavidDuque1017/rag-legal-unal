@@ -4,29 +4,58 @@ Proyecto del **Semillero AtarraIA (Redes Neuronales)** de la Universidad Naciona
 
 Vamos a construir un sistema al que le preguntes por la normativa de la UNAL (acuerdos, resoluciones, estatutos y reglamentos) y te responda **citando la norma exacta**, no inventándose la respuesta.
 
-**Página del proyecto:** https://mr-percival.github.io/rag-legal-unal/
+**Página del proyecto:** https://mr-percival.github.io/rag-legal-unal/ · **Tablero:** https://github.com/users/Mr-Percival/projects/1
+
+## Empieza aquí
+
+1. **Tu tarea de esta semana:** [`tareas/sprint-1-cierre.md`](tareas/sprint-1-cierre.md). Busca tu nombre: dice qué construyes, el contrato y cuándo está hecho.
+2. **Tu issue:** está enlazado en esa guía y en el [tablero](https://github.com/users/Mr-Percival/projects/1). Las dudas de tu pieza van como comentario ahí.
+3. **Cómo entregar:** [`CONTRIBUTING.md`](CONTRIBUTING.md), con los comandos de git paso a paso (rama o fork, commit y pull request).
+4. **Prueba que todo corre** en tu computador (Python 3.11 o superior):
+   ```bash
+   git clone https://github.com/Mr-Percival/rag-legal-unal.git
+   cd rag-legal-unal
+   pip install -r requirements.txt
+   python evaluar.py rag.buscar_simple       # imprime recall@5 y MRR del buscador de referencia
+   python -m rag.pipeline "¿Puedo aplazar el semestre?"
+   ```
 
 ## Cómo funciona un RAG
 
-El modelo no se sabe la normativa. Primero buscamos los pedazos de las normas que tienen que ver con la pregunta y se los pasamos al modelo para que responda con eso.
+El modelo no se sabe la normativa. Piénsalo como un examen a libro abierto: primero se buscan las páginas que sirven y solo con eso se responde, citando.
 
-1. **Normas:** bajamos los documentos del [Régimen Legal de la UNAL](http://www.legal.unal.edu.co).
-2. **Chunks:** los partimos en pedazos con sentido (artículo, parágrafo).
-3. **Embeddings:** cada pedazo se vuelve un vector que captura su significado.
-4. **Base vectorial:** guardamos los vectores para buscar por parecido.
-5. **LLM + contexto:** le pasamos al modelo la pregunta y los pedazos más parecidos.
-6. **Respuesta con cita:** responde y dice de qué norma salió.
+1. **Normas:** las guardamos a mano del [Régimen Legal de la UNAL](http://www.legal.unal.edu.co) como Markdown en `datos/normas/`.
+2. **Chunks:** las partimos en pedazos con sentido (artículo, parágrafo): `rag/partir.py`.
+3. **Búsqueda:** por palabras (BM25) y por significado (embeddings) encontramos los 5 pedazos que más tienen que ver con la pregunta: `rag/buscar_*.py`.
+4. **LLM + contexto:** le pasamos al modelo la pregunta y esos pedazos, y le pedimos que responda solo con eso: `rag/responder.py`.
+5. **Cita verificada:** comprobamos por código que la frase citada existe en el artículo: `rag/verificar_cita.py`. Si no hay sustento, el sistema dice «no encontré sustento».
+6. **Medición:** `evaluar.py` le pasa un examen de 73 preguntas y da el número de aciertos.
 
-## Tarea de arranque
+## Mapa del repositorio
 
-1. Ver [What is RAG?, de IBM](https://www.youtube.com/watch?v=T-D1OfcDW1M) (6 min; se pueden activar subtítulos en español).
-2. [Dejar una pregunta real sobre la normativa](https://github.com/Mr-Percival/rag-legal-unal/issues/new?template=pregunta.yml). Con esas preguntas armamos el conjunto de prueba para medir si el RAG acierta cuando empiece a responder. Si no tienes cuenta de GitHub, [créala aquí](https://github.com/signup): es gratis y toma unos 5 minutos.
-
-Eso es todo. La ruta de aprendizaje opcional, por nivel, está en la [página del proyecto](https://mr-percival.github.io/rag-legal-unal/#ruta).
+| Ruta | Qué hay | Léelo si... |
+|---|---|---|
+| [`tareas/`](tareas/) | La guía de cada sprint | Quieres saber qué te toca |
+| [`rag/`](rag/) | El código: un archivo por pieza (partir, buscar, responder, verificar) | Vas a programar |
+| [`datos/`](datos/) | Las normas en Markdown, los chunks y el examen de preguntas | Necesitas entender los datos |
+| [`datos/normas/`](datos/normas/) | El corpus: una norma por archivo, ya en texto limpio | Vas a partir o ampliar el corpus |
+| `evaluar.py` | Mide un buscador contra el examen: `python evaluar.py rag.<modulo>` | Quieres tu número |
+| `tests/` | Pruebas de cada pieza | Vas a abrir un PR (todo PR lleva una prueba) |
+| [`docs/`](docs/) | La página del proyecto y los diagramas de flujo | Quieres ver el sistema completo |
+| [`CONTRIBUTING.md`](CONTRIBUTING.md) | Issues, tablero y pull requests | Vas a entregar |
+| [`decisiones.md`](decisiones.md) | Lo que se ha decidido y por qué | Te preguntas por qué algo es así |
+| [`recursos.md`](recursos.md) | Videos y lecturas del grupo | Quieres estudiar |
 
 ## Estado
 
-Sprint 1 (13 al 20 de noviembre): construimos un RAG mínimo de punta a punta sobre el Estatuto Estudiantil, con un componente por persona. La guía está en [tareas/semana-1.md](tareas/semana-1.md). Para medir un buscador: `python evaluar.py rag.buscar_simple`. Nos reunimos los viernes a las 8 p. m. y la meta es tener la primera versión el 11 de diciembre. Todos rotamos por datos, búsqueda, modelo y evaluación para aprender el RAG completo.
+- **Sprint 1, cierre:** viernes 27 de noviembre, 8 p. m. RAG mínimo de punta a punta sobre el Estatuto Estudiantil, con una pieza por persona.
+- **Sprint fundido 2+3** (27-11 al 4-12): más normas y calendario, mejoras medidas, interfaz desplegada y prueba con estudiantes.
+- **Demo de la primera versión:** viernes 11 de diciembre.
+- Nos reunimos los viernes a las 8 p. m. Todos rotamos por datos, búsqueda, modelo y evaluación.
+
+## ¿Tienes una pregunta real sobre la normativa?
+
+[Déjala aquí](https://github.com/Mr-Percival/rag-legal-unal/issues/new?template=pregunta.yml): con esas preguntas medimos si el RAG acierta. La ruta de aprendizaje opcional, por nivel, está en la [página del proyecto](https://mr-percival.github.io/rag-legal-unal/#ruta).
 
 ## Equipo
 

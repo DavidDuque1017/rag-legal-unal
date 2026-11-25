@@ -1,0 +1,2 @@
+# Librerías del proyecto. Lo que hay hoy en rag/ solo usa la librería estándar de Python (3.11 o superior).
+# Si tu pieza usa una librería nueva, agrégala aquí en tu PR, una por línea (por ejemplo: bm25s).
