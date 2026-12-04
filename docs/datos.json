@@ -5,6 +5,10 @@
   },
   "novedades": [
     {
+      "fecha": "2026-11-24",
+      "texto": "Retomamos: el sprint 1 cierra el viernes 27, los sprints 2 y 3 se funden y la demo sigue el 11 de diciembre. Llegan Tomás y Ramon. Ya hay tablero, un issue por pieza y guía paso a paso."
+    },
+    {
       "fecha": "2026-11-13",
       "texto": "Arrancamos el sprint 1: un RAG mínimo de punta a punta sobre el Estatuto Estudiantil, con un componente por persona. Entrega el viernes 20."
     },
@@ -40,25 +44,25 @@
     {
       "numero": 1,
       "titulo": "RAG mínimo de punta a punta",
-      "fechas": "13 al 20 de noviembre",
+      "fechas": "13 al 27 de noviembre (pausa por la situación de la U)",
       "estado": "actual",
       "objetivo": "Una pregunta entra, sale una respuesta con el artículo citado y sabemos cuántas acierta. Sobre una sola norma: el Estatuto Estudiantil.",
       "tareas": [
-        "Cada uno construye un componente: partidor, búsqueda BM25, búsqueda por embeddings, respuesta con cita, o examen y ensamble.",
-        "Entrega el viernes 20 antes de las 8 p. m.: el código en main y una demostración de 5 minutos con el número obtenido."
+        "Cada uno construye una pieza: partidor, BM25, embeddings, respuesta con cita, verificador de citas, o diagramas y tablero.",
+        "Cada pieza tiene su issue y su tarjeta en el tablero; se entrega por pull request a main."
       ],
       "materiales": [
         {
-          "titulo": "Guía del sprint 1, con los contratos de cada componente",
-          "url": "https://github.com/Mr-Percival/rag-legal-unal/blob/main/tareas/semana-1.md"
+          "titulo": "Guía del cierre del sprint 1, paso a paso por persona",
+          "url": "https://github.com/Mr-Percival/rag-legal-unal/blob/main/tareas/sprint-1-cierre.md"
         },
         {
-          "titulo": "Preguntas del proyecto",
-          "url": "https://github.com/Mr-Percival/rag-legal-unal/issues?q=is%3Aissue+label%3Apregunta"
+          "titulo": "Tablero del proyecto",
+          "url": "https://github.com/users/Mr-Percival/projects/1"
         },
         {
-          "titulo": "Régimen Legal de la UNAL",
-          "url": "https://legal.unal.edu.co/rlunal/home/"
+          "titulo": "Cómo entregar: issues, tablero y pull requests",
+          "url": "https://github.com/Mr-Percival/rag-legal-unal/blob/main/CONTRIBUTING.md"
         }
       ],
       "grabacion": null,
@@ -66,34 +70,42 @@
       "reparto": [
         {
           "quien": "David",
-          "que": "partidor. Divide el Estatuto en un chunk por artículo o parágrafo y anota qué norma lo modificó o derogó. Está hecho cuando una prueba reconstruye la norma desde los chunks sin perder ni duplicar texto."
+          "que": "partidor (issue #10, PR #9). Partir los artículos largos por parágrafo; hecho cuando ningún chunk pasa de unos 1.500 caracteres y las pruebas siguen en verde."
         },
         {
           "quien": "Kelineth",
-          "que": "búsqueda por palabras (BM25). Recibe una pregunta y devuelve los 5 artículos más relevantes. Está hecho cuando supera al buscador de referencia (27,6 %) y compara dos formas de preparar el texto."
+          "que": "búsqueda BM25 (issue #11). Hecho cuando supera al buscador de referencia (cerca de 26 %) y compara dos formas de preparar el texto."
         },
         {
           "quien": "Juan Diego",
-          "que": "búsqueda por significado (embeddings). Recibe una pregunta y devuelve los 5 artículos más cercanos en significado. Está hecho cuando supera al buscador de referencia y compara dos modelos de embeddings."
+          "que": "búsqueda por embeddings (issue #12). Hecho cuando supera al buscador de referencia y compara dos modelos."
         },
         {
           "quien": "Gustavo",
-          "que": "respuesta con cita. Con los artículos encontrados redacta la respuesta con el fragmento literal, y dice «no encontré sustento» cuando no lo hay. Está hecho cuando reporta cuántas citas pasan la comprobación por código y cuántas abstenciones son correctas."
+          "que": "respuesta con cita y abstención (issue #13). Hecho cuando responde con un LLM, cita literal y se abstiene en las preguntas sin sustento."
+        },
+        {
+          "quien": "Tomás",
+          "que": "verificador de citas (issue #14). Hecho cuando comprueba por código que la cita existe en el chunk, con pruebas."
+        },
+        {
+          "quien": "Ramon",
+          "que": "diagramas de ingesta y consulta en Mermaid y tablero al día (issue #15)."
         },
         {
           "quien": "Nicolás",
-          "que": "medición y ensamble. Une las piezas y deja un comando que imprime los números de todos."
+          "que": "revisión de PR, ensamble, medición y respuestas de referencia (issue #16)."
         }
       ],
-      "entrega": "Entrega el viernes 20 antes de las 8 p. m.: el código en main y una demostración de 5 minutos con el número obtenido.",
-      "guia": "https://github.com/Mr-Percival/rag-legal-unal/blob/main/tareas/semana-1.md"
+      "entrega": "Entrega el viernes 27 antes de las 8 p. m.: el código en main por pull request y una demostración de 5 minutos con el número obtenido.",
+      "guia": "https://github.com/Mr-Percival/rag-legal-unal/blob/main/tareas/sprint-1-cierre.md"
     },
     {
       "numero": 2,
-      "titulo": "Corpus completo y experimentos",
-      "fechas": "20 al 27 de noviembre",
+      "titulo": "Sprint fundido 2+3: corpus, mejoras y usuarios",
+      "fechas": "27 de noviembre al 4 de diciembre",
       "estado": "proxima",
-      "objetivo": "Ampliar a todas las normas de pregrado, llevar el examen a 30 preguntas y medir cada mejora contra una línea base.",
+      "objetivo": "Ampliar a las normas de pregrado y el calendario, mejorar búsqueda y respuesta midiendo cada cambio, desplegar la interfaz y probarla con estudiantes reales.",
       "tareas": [],
       "materiales": [],
       "grabacion": null,
@@ -101,10 +113,10 @@
     },
     {
       "numero": 3,
-      "titulo": "Prototipo con usuarios",
+      "titulo": "Fundido con el sprint 2",
       "fechas": "27 de noviembre al 4 de diciembre",
       "estado": "proxima",
-      "objetivo": "Desplegar la interfaz, probarla con estudiantes reales y encontrar las causas que más fallos explican.",
+      "objetivo": "Se fundió con el sprint 2 para mantener la demo del 11 de diciembre.",
       "tareas": [],
       "materiales": [],
       "grabacion": null,
