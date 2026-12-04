@@ -32,10 +32,13 @@ RAIZ = Path(__file__).resolve().parent.parent
 NORMA_POR_DEFECTO = RAIZ / "datos" / "normas" / "acuerdo-008-2008-csu.md"
 SALIDA = RAIZ / "datos" / "chunks.jsonl"
 
+MAX_CARACTERES = 1500  # un chunk más largo que esto se parte por literales (a., b., ...)
+
 SIGLAS = {"Consejo Superior Universitario": "CSU", "Consejo Académico": "CA"}
 
 ARTICULO = re.compile(r"^ARTÍCULO\s+(\d+(?:-\d+)?)\.\s*")
 PARAGRAFO = re.compile(r"^PARÁGRAFO(?:\s+(\d+))?\.\s*")
+LITERAL = re.compile(r"^([a-z])\.")
 CAPITULO = re.compile(r"^CAPÍTULO\s+([IVXLC]+)$")
 NOTA_SUELTA = re.compile(r"^(?:Ver\b|Reglamentado\b)")
 CABECERA_NOTA = re.compile(r"^(?:Nota de vigencia|En el marco de la pandemia)")
@@ -138,7 +141,45 @@ def _vigencia(entradas: list[dict]) -> str:
     return "parcial" if entradas else "sí"
 
 
-def partir_texto(texto: str, slug: str, norma: str, enlace: str = ""):
+def _subbloques(b: dict, max_caracteres: int) -> list[dict]:
+    """Parte por literales (a., b., ...) un artículo demasiado largo.
+
+    Cada pedazo es un chunk con id `...#art-58-lit-a`. Del segundo en adelante se le repite
+    como primera línea el encabezado del artículo (`encabezado_repetido` = True) y los
+    pedazos conservan sus propias notas, porque se corta el bloque antes de clasificarlo.
+    """
+    entero = [dict(b, encabezado=None)]
+    if "-par-" in b["id"]:
+        return entero
+    texto, _, _ = _clasificar(b["lineas"])
+    if len("\n".join(texto)) <= max_caracteres:
+        return entero
+    cortes, esperada = [], "a"
+    for i, linea in enumerate(b["lineas"]):
+        m = LITERAL.match(linea.strip())
+        if m and m.group(1) == esperada:
+            cortes.append(i)
+            esperada = chr(ord(esperada) + 1)
+    if len(cortes) < 2:
+        return entero  # sin literales no hay por dónde partir
+    encabezado = next(l.strip() for l in b["lineas"] if l.strip())
+    posiciones, pos = [b["inicio"]], b["inicio"]
+    for linea in b["lineas"]:
+        pos += len(linea)
+        posiciones.append(pos)
+    limites = [0] + cortes[1:] + [len(b["lineas"])]
+    pedazos = []
+    for k, letra in enumerate("abcdefghijklmnopqrstuvwxyz"[: len(cortes)]):
+        a, z = limites[k], limites[k + 1]
+        pedazos.append(dict(
+            b, id=f"{b['id']}-lit-{letra}", articulo=f"{b['articulo']}, literal {letra}",
+            jerarquia=f"{b['jerarquia']} > Literal {letra}", lineas=b["lineas"][a:z],
+            inicio=posiciones[a], fin=posiciones[z], encabezado=encabezado if k else None,
+        ))
+    return pedazos
+
+
+def partir_texto(texto: str, slug: str, norma: str, enlace: str = "", max_caracteres: int = MAX_CARACTERES):
     """Devuelve (chunks, segmentos). Los segmentos cubren `texto` completo."""
     lineas = texto.splitlines(keepends=True)
     desplazamientos, pos = [], 0
@@ -209,13 +250,17 @@ def partir_texto(texto: str, slug: str, norma: str, enlace: str = ""):
 
     # Primera pasada: texto, notas y normas de cada chunk.
     chunks = []
-    for b in bloques:
-        t, notas, entradas = _clasificar(b["lineas"])
-        chunks.append({
-            "id": b["id"], "norma": norma, "articulo": b["articulo"], "jerarquia": b["jerarquia"],
-            "texto": "\n".join(t), "enlace": enlace, "vigente": "", "modificado_por": entradas,
-            "notas": notas, "inicio": b["inicio"], "fin": b["fin"], "_art": b["articulo_num"],
-        })
+    for bloque_entero in bloques:
+        for b in _subbloques(bloque_entero, max_caracteres):
+            t, notas, entradas = _clasificar(b["lineas"])
+            if b["encabezado"]:
+                t = [b["encabezado"]] + t
+            chunks.append({
+                "id": b["id"], "norma": norma, "articulo": b["articulo"], "jerarquia": b["jerarquia"],
+                "texto": "\n".join(t), "enlace": enlace, "vigente": "", "modificado_por": entradas,
+                "notas": notas, "inicio": b["inicio"], "fin": b["fin"],
+                "encabezado_repetido": bool(b["encabezado"]), "_art": b["articulo_num"],
+            })
 
     # Segunda pasada: las notas hablan del artículo, así que sus parágrafos heredan lo mismo.
     por_articulo = {}
@@ -248,8 +293,11 @@ def main(argv: list[str]) -> None:
     ruta = Path(argv[1]) if len(argv) > 1 else NORMA_POR_DEFECTO
     chunks, _ = partir_archivo(ruta)
     escribir_jsonl(chunks)
-    articulos = sum("-par-" not in c["id"] for c in chunks)
-    print(f"{ruta.name}: {len(chunks)} chunks ({articulos} artículos, {len(chunks) - articulos} parágrafos) -> {SALIDA}")
+    parrafos = sum("-par-" in c["id"] for c in chunks)
+    literales = sum("-lit-" in c["id"] for c in chunks)
+    articulos = len(chunks) - parrafos - literales
+    print(f"{ruta.name}: {len(chunks)} chunks ({articulos} artículos, {parrafos} parágrafos, "
+          f"{literales} literales) -> {SALIDA}")
 
 
 if __name__ == "__main__":

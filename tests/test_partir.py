@@ -12,7 +12,7 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RAIZ))
 
-from rag.partir import NORMA_POR_DEFECTO, partir_archivo, partir_texto  # noqa: E402
+from rag.partir import MAX_CARACTERES, NORMA_POR_DEFECTO, partir_archivo, partir_texto  # noqa: E402
 
 TEXTO = NORMA_POR_DEFECTO.read_text(encoding="utf-8")
 CHUNKS, SEGMENTOS = partir_archivo(NORMA_POR_DEFECTO)
@@ -21,6 +21,12 @@ POR_ID = {c["id"].split("#")[1]: c for c in CHUNKS}
 
 def lineas_utiles(texto: str) -> list[str]:
     return [l.strip() for l in texto.splitlines() if l.strip()]
+
+
+def lineas_propias(c: dict) -> list[str]:
+    """Líneas del `texto` que vienen del archivo: sin la copia del encabezado repetido."""
+    lineas = c["texto"].split("\n")
+    return lineas[1:] if c["encabezado_repetido"] else lineas
 
 
 class ReconstruyeLaNorma(unittest.TestCase):
@@ -40,20 +46,24 @@ class ReconstruyeLaNorma(unittest.TestCase):
             if s["tipo"] != "chunk":  # preámbulo, encabezados y cierre
                 reconstruido.update(lineas_utiles(TEXTO[s["inicio"]:s["fin"]]))
         for c in CHUNKS:  # el contenido sale de los chunks, no del archivo
-            reconstruido.update(c["texto"].split("\n"))
+            reconstruido.update(lineas_propias(c))
             reconstruido.update(c["notas"])
         self.assertEqual(reconstruido, Counter(lineas_utiles(TEXTO)))
 
     def test_el_texto_de_cada_chunk_mas_sus_notas_es_su_region(self):
         for c in CHUNKS:
             region = lineas_utiles(TEXTO[c["inicio"]:c["fin"]])
-            self.assertEqual(Counter(region), Counter(c["texto"].split("\n") + c["notas"]), c["id"])
+            self.assertEqual(Counter(region), Counter(lineas_propias(c) + c["notas"]), c["id"])
 
 
 class UnChunkPorArticuloOParagrafo(unittest.TestCase):
     def test_hay_62_articulos_en_orden_y_sin_repetir(self):
-        articulos = [c for c in CHUNKS if "-par-" not in c["id"]]
-        self.assertEqual([c["id"].split("#art-")[1] for c in articulos], [str(n) for n in range(1, 63)])
+        numeros = []
+        for c in CHUNKS:
+            n = c["id"].split("#art-")[1].split("-")[0]
+            if not numeros or numeros[-1] != n:
+                numeros.append(n)
+        self.assertEqual(numeros, [str(n) for n in range(1, 63)])
 
     def test_los_ids_son_unicos(self):
         ids = [c["id"] for c in CHUNKS]
@@ -65,12 +75,37 @@ class UnChunkPorArticuloOParagrafo(unittest.TestCase):
             if "-par-" in c["id"]:
                 self.assertTrue(c["id"].startswith(articulo_actual + "-par-"), c["id"])
             else:
-                articulo_actual = c["id"]
+                articulo_actual = c["id"].split("-lit-")[0]
 
     def test_el_articulo_no_repite_el_texto_de_sus_paragrafos(self):
         self.assertNotIn("Quienes sean autorizados", POR_ID["art-1"]["texto"])
         self.assertIn("Quienes sean autorizados", POR_ID["art-1-par-unico"]["texto"])
         self.assertTrue(all("PARÁGRAFO" not in c["texto"] for c in CHUNKS if "-par-" not in c["id"]))
+
+    def test_ningun_chunk_pasa_del_maximo(self):
+        for c in CHUNKS:
+            self.assertLessEqual(len(c["texto"]), MAX_CARACTERES, c["id"])
+
+    def test_los_articulos_largos_se_parten_por_literal(self):
+        for art in ("57", "58"):
+            ids = [c["id"].split("#")[1] for c in CHUNKS if c["id"].split("#")[1].startswith(f"art-{art}-")]
+            self.assertEqual(ids, [f"art-{art}-lit-{l}" for l in "abcdef"])
+            self.assertNotIn(f"art-{art}", POR_ID)
+
+    def test_cada_literal_repite_el_encabezado_del_articulo(self):
+        for art in ("57", "58"):
+            pedazos = [c for c in CHUNKS if f"#art-{art}-lit-" in c["id"]]
+            encabezado = pedazos[0]["texto"].split("\n")[0]
+            self.assertTrue(encabezado.startswith(f"ARTÍCULO {art}."))
+            self.assertEqual([c["encabezado_repetido"] for c in pedazos], [False] + [True] * 5)
+            self.assertTrue(all(c["texto"].split("\n")[0] == encabezado for c in pedazos))
+            self.assertIn(f"ARTÍCULO {art}.", "".join(c["texto"] for c in pedazos[:1]))
+
+    def test_los_literales_cuentan_como_acierto_del_articulo(self):
+        """Misma regla de evaluar.py: el id del pedazo empieza por el del artículo y un guion."""
+        for c in CHUNKS:
+            if "-lit-" in c["id"]:
+                self.assertTrue(c["id"].startswith(c["id"].split("-lit-")[0] + "-"))
 
     def test_parrafos_numerados(self):
         for n in (1, 2):
@@ -82,7 +117,7 @@ class UnChunkPorArticuloOParagrafo(unittest.TestCase):
             POR_ID["art-2"]["jerarquia"],
             "Capítulo I: Del proceso de formación > De la admisión > Artículo 2",
         )
-        self.assertTrue(POR_ID["art-57"]["jerarquia"].startswith("Capítulo II: De las distinciones"))
+        self.assertTrue(POR_ID["art-57-lit-a"]["jerarquia"].startswith("Capítulo II: De las distinciones"))
 
     def test_campos_del_contrato(self):
         for c in CHUNKS:
@@ -104,7 +139,7 @@ class NormasQueModificanOExceptuan(unittest.TestCase):
 
     def test_el_punto_de_art_no_corta_la_frase(self):
         self.assertEqual(
-            self.normas("art-57", "exceptuado"),
+            self.normas("art-57-lit-b", "exceptuado"),
             ["Resolución 40 de 2023 de la Comisión Delegataria del Consejo Superior Universitario"],
         )
 
@@ -147,6 +182,21 @@ class CasosChicos(unittest.TestCase):
         self.assertEqual(chunks[1]["modificado_por"][0]["norma"], "Resolución 5 de 2020")
         self.assertEqual(chunks[0]["vigente"], "parcial")
         self.assertEqual(chunks[2]["vigente"], "sí")
+
+    def test_parte_por_literales_si_pasa_del_maximo(self):
+        mini = (
+            "ACUERDA:\n\nCAPÍTULO I\nDEL INICIO\n\nARTÍCULO 1. Se otorgan:\n"
+            "a. Primero " + "x" * 40 + "\nVer algo.\nb. Segundo " + "y" * 40 + "\n\n"
+            "COMUNÍQUESE Y CÚMPLASE.\n"
+        )
+        chunks, segmentos = partir_texto(mini, "x", "X", max_caracteres=60)
+        self.assertEqual([c["id"] for c in chunks], ["x#art-1-lit-a", "x#art-1-lit-b"])
+        self.assertEqual(chunks[1]["texto"].split("\n")[0], "ARTÍCULO 1. Se otorgan:")
+        self.assertEqual(chunks[0]["notas"], ["Ver algo."])
+        self.assertEqual(chunks[1]["notas"], [])
+        self.assertEqual(segmentos[-2]["fin"], segmentos[-1]["inicio"])
+        sin_limite, _ = partir_texto(mini, "x", "X")
+        self.assertEqual([c["id"] for c in sin_limite], ["x#art-1"])
 
     def test_sin_acuerda_falla_con_mensaje_claro(self):
         with self.assertRaises(ValueError):
